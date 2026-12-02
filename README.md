@@ -49,6 +49,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `scrollbar-gutter` | Prevent 12–15px horizontal layout shift with scrollbar-gutter: stable |
 | `seo-audit` | SEO auditing and diagnostics |
 | `shadcn` | shadcn/ui management and usage |
+| `sidebar-polish` | Parametric 5-knob sidebar alignment, mirrored spines, and shared header/top-bar rhythm |
 | `skeleton-dither` | ASCII dither skeletons and decode reveals |
 | `social-content` | Social media content workflows |
 | `supabase-postgres-best-practices` | Postgres and Supabase optimization |
