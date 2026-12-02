@@ -46,6 +46,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `receiving-code-review` | Handling and validating review feedback |
 | `refactor-clean` | Safe cleanup and dead-code removal |
 | `requesting-code-review` | Preparing work for code review |
+| `scrollbar-gutter` | Prevent 12–15px horizontal layout shift with scrollbar-gutter: stable |
 | `seo-audit` | SEO auditing and diagnostics |
 | `shadcn` | shadcn/ui management and usage |
 | `skeleton-dither` | ASCII dither skeletons and decode reveals |
