@@ -35,6 +35,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `hermes-wag-summarizer` | Automated WhatsApp group summary cronjobs via Hermes |
 | `landing-page-copywriter` | Conversion-focused landing page copy |
 | `make-interfaces-feel-better` | UI polish, motion, and interaction refinement |
+| `morphing-avatar-menu` | Morphing avatar-to-menu with dual layoutId springs in React + Motion |
 | `pdf` | PDF reading, generation, and review workflows |
 | `prd` | Product requirements and planning docs |
 | `react-best-practices` | React and Next.js performance patterns |
