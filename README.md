@@ -30,7 +30,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `convex-best-practices` | Production-ready Convex app guidance |
 | `deploy-to-vercel` | Vercel deployment workflows |
 | `faiz-editorial-film-edit` | Archival editorial film edits for presenter videos, rendered with raea |
-| `flat-isometric-motion` | Flat-isometric SVG object loops with 3D re-projection, Echo motion blur, deterministic 60fps MP4 export; inspired by @desdivj |
+| `flat-isometric-motion` | Playful flat-isometric SVG illustrations for websites and apps, animated live in the page with 3D re-projection and Echo motion blur; optional 60fps MP4 export; inspired by @desdivj |
 | `frontend-design` | High-quality frontend design direction |
 | `frontend-skill` | Strong UI structure for landing pages and apps |
 | `gpt-tasteskill` | Advanced visual taste and motion direction |

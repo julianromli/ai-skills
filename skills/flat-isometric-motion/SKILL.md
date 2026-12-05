@@ -1,31 +1,32 @@
 ---
 name: flat-isometric-motion
 description: >-
-  Build looping flat-isometric SVG illustrations (hopping blocks, wallets, keyboards, mice, terminals,
-  coins) whose 3D poses are re-projected to 2D paths every frame, with velocity-scaled Echo motion blur,
-  exported as deterministic 60fps H.264 MP4 loops. Use for isometric / iso / dimetric animation, bold-outline
-  flat-fill object loops, SVG motion blur, 3D-to-2D projection in SVG, GSAP loops that must render frame-exact,
-  or reviewing such a scene for stroke, paint-order and loop-seam bugs.
+  Draw playful looping flat-isometric SVG illustrations (hopping blocks, wallets, keyboards, mice, terminals,
+  coins) for websites and apps. 3D poses are re-projected to 2D paths every frame and animate live in the page
+  as an embeddable inline SVG + JS/CSS loop, with velocity-scaled Echo motion blur, reduced-motion support, and
+  a 60 rAF budget. Use for isometric / iso / dimetric UI illustrations, bold-outline flat-fill object loops,
+  SVG motion blur, 3D-to-2D projection in SVG, GSAP loops in a web page, or reviewing such a scene for stroke,
+  paint-order and loop-seam bugs. Optional: export the same scene as a deterministic 60fps H.264 MP4.
 ---
 # Flat isometric SVG motion
 
-One aspect: looping flat-isometric SVG objects with Echo motion blur, then a 60fps H.264 MP4.
+Playful flat-isometric SVG illustrations for websites and apps, animated live in the page: inline SVG, a JS/CSS loop, Echo motion blur, reduced-motion support.
 
 This skill is inspired by [@desdivj](https://x.com/desdivj) on X ("Money in motion"). Echo blur and GSAP credits: see [Credits and licenses](#credits-and-licenses).
 
 ## Setup
 
-Copy [iso-engine.js](iso-engine.js), [panel.css](panel.css), and [record.cjs](record.cjs) into the page folder. [example.html](example.html) is a runnable minimal scene; start from it.
+Copy [iso-engine.js](iso-engine.js) and [panel.css](panel.css) into the page folder. [example.html](example.html) is a runnable minimal scene; start from it. [record.cjs](record.cjs) is only needed if you later [export to video](#optional-export-to-video).
 
-GSAP is **not** shipped. Install it next to the page so the page opens from `file://` and captures offline (a CDN tag breaks offline capture):
+GSAP is **not** shipped. Install it next to the page so the scene also opens from `file://` (a CDN tag breaks offline capture, if you export):
 
 ```
-npm i gsap@3 playwright-core && cp node_modules/gsap/dist/gsap.min.js ./gsap.min.js
+npm i gsap@3 && cp node_modules/gsap/dist/gsap.min.js ./gsap.min.js
 ```
 
-Capture needs Chrome (or `CHROME_PATH=/path/to/chrome`) and `ffmpeg`.
+Video export additionally needs `playwright-core`, Chrome (or `CHROME_PATH=/path/to/chrome`), and `ffmpeg` — see [Optional: export to video](#optional-export-to-video).
 
-Echo blur is a port of Raphael Salaja's `@web-kits/motion-blur` "Echo" technique. The package moves HTML layers with DOMMatrix; here each copy is re-projected from the 3D pose at its sub-frame time so trails follow arcs, flips, and tilts. Never substitute a CSS/SVG `blur()` — that smear is isotropic and ignores the path.
+Echo blur is a port of Raphael Salaja's `@web-kits/motion-blur` "Echo" technique. It runs live in the page: the engine draws multiple re-projected SVG copies with plus-lighter. The original package moves HTML layers with DOMMatrix; here each copy is re-projected from the 3D pose at its sub-frame time so trails follow arcs, flips, and tilts. Never substitute a CSS/SVG `blur()` — that smear is isotropic and ignores the path. Export uses the same samples at a fixed 1/60 dt so an MP4 matches playback.
 
 ## Process (walk every run)
 
@@ -34,7 +35,7 @@ Echo blur is a port of Raphael Salaja's `@web-kits/motion-blur` "Echo" technique
 3. Build static geometry once, back to front. Write each moving object as `pose(t) → 3D points`.
 4. Re-project every frame into path `d`. Wrap fast objects in `ISO.echo`. Walk **Shutter**.
 5. Drive a 2.0s loop (`gsap.timeline({ repeat: -1 }); tl.set({}, {}, 2)`), unless a reference fixes a different length. `onUpdate` calls `render(tl.time())`. Call `ISO.fit(svg)` once: it sets `--k` and `svg.__k`.
-6. Capture with `window.__seek` + [record.cjs](record.cjs), walk **QA**, then encode.
+6. Walk **Ship in a page**, then **QA**. Export to video is optional and comes after the live scene is done.
 
 ## Object
 
@@ -110,7 +111,7 @@ View vector: `V = norm(cross([ex.x, ey.x, 0], [ex.y, ey.y, −1]))`, flipped so 
 
 Place a sub-object (tray, pouch) with `projector(P([x,y,0]), ex, ey)` so it has local coordinates.
 
-Frame the composition with the viewBox, not by scaling geometry. Stroke `--k` is always `panel-px / 380`, even when the viewBox is tighter than 380, so zoom never fattens the outline. `ISO.fit(svg)` sets both: `--k` on the `<figure>` and `svg.__k = panel width / viewBox width` (screen px per world unit, for blur), and re-measures on resize. Never read layout inside `render`; call the function `ISO.fit` returns from `__seek` instead.
+Frame the composition with the viewBox, not by scaling geometry. Stroke `--k` is always `panel-px / 380`, even when the viewBox is tighter than 380, so zoom never fattens the outline. `ISO.fit(svg)` sets both: `--k` on the `<figure>` and `svg.__k = panel width / viewBox width` (screen px per world unit, for blur), and re-measures on resize. Never read layout inside `render`; `ISO.fit` already re-measures on resize. If you export, call the function it returns from `__seek` instead of reading layout there.
 
 Stroke classes must reach every shape tag. `panel.css` sets `vector-effect: non-scaling-stroke` on path, line, polyline, polygon, rect, circle and ellipse; a selector that stops at path/line lets a `<rect>` or `<circle>` scale its stroke with the viewBox.
 
@@ -145,6 +146,8 @@ Dense grids, organic shells, tone variance, fine details: [reference/drawing.md]
 
 ## Shutter (Echo)
 
+Echo blur runs live in the page (multiple re-projected SVG copies, plus-lighter). It is not a video-only effect.
+
 `ISO.echo(parent, makeCopy, opts)` and `ISO.travel(a, b, pxPerUnit)` live in [iso-engine.js](iso-engine.js). `makeCopy(g, i)` builds one copy's nodes inside the `<g>` it receives and returns a handle (`{faces, sil}`, any shape); the engine adds `handle.g = g`. `paint(drawAt, streak)` calls `drawAt(handle, u)` with that same handle, `u` in [−0.5, 0.5]. It runs once for copy 0 and again the first time a longer streak needs another copy. Measure streak from 4 corners or 8 rim points, in screen px (`× svg.__k`). A viewBox-unit streak makes blur change with render size.
 
 ```
@@ -168,7 +171,7 @@ Is pose a pure function of loop time?
 ├── Yes → drawAt(u) = draw(pose(t + u·win)), win = echo.open() × dt
 └── No, it is GSAP state (lift, rot)
     └── state(u) = mix(prev, cur, 1 + u·open). prev is the previous frame's snapshot.
-        __seek must prime prev at t − 1/60 or the captured blur will not match 60fps playback.
+        If you export, __seek must prime prev at t − 1/60 or the captured blur will not match 60fps playback.
 ```
 
 `dt` is the display frame time: live, the measured delta clamped to [1/240, 1/24]; during capture, exactly 1/60 (`clock.fixed = true`).
@@ -195,7 +198,38 @@ Does a cast/contact shadow move with the hero?
 
 `prefers-reduced-motion: reduce` → `ISO.MB.enabled = false` and pause each timeline on one still pose. Setting shutter to 0 is not enough: per-element opts still blur.
 
-## Capture and encode
+## Ship in a page
+
+The scene is a live web illustration: an inline `<svg>` in a `<figure>`, [panel.css](panel.css), [iso-engine.js](iso-engine.js), and a small script that drives `render(t)` from a looping GSAP timeline. Drop those files into a site, or wrap the same markup and script in a React or HTML component. The illustration stays SVG — do not rasterise it for the page.
+
+- Mount: `<figure><svg viewBox="0 0 380 380" role="img" aria-label="…"></svg></figure>`, then `ISO.fit(svg)` once. The function it returns re-measures on resize; never read layout inside `render`.
+- Loop: `gsap.timeline({ repeat: -1, onUpdate: () => render(tl.time()) }); tl.set({}, {}, LOOP)`.
+- Reduced motion: `prefers-reduced-motion: reduce` → `ISO.MB.enabled = false` and pause each timeline on one still pose (see **Shutter**).
+- Perf: 60 rAF/s, no frame over 20ms. Pause off-screen scenes with IntersectionObserver.
+- `window.__seek` is only required for [video export](#optional-export-to-video). Live playback does not need it.
+
+[example.html](example.html) is the minimal pattern.
+
+## QA (block shipping if any fail)
+
+- **Uniform stroke in rotation.** Scrub a flip or tip. Outline width must stay 3px × k; if it fattens or thins, a transform is scaling the path — re-project instead.
+- **Loop seam.** Diff frame 0 against frame `LOOP×60` captured in the same session. Chromium rasterises the same path with sub-pixel noise, so a diff of zero is not the bar: on the clean `example.html` it is max channel delta 23/255 on 75 pixels. Fail when any pixel exceeds 48/255, or when a visible pop, a leftover object, or a fade-out of the hero appears. Fix the pose, don't dissolve it.
+- **Paint order and footprints.** `ISO.overlaps(items)` is `[]`, and every grid part that overlaps a neighbour in x or y paints after the one behind it.
+- **Proportions of organic shells.** Front-half max width is 90–95% of the rear max, and the narrowest waist is at least 85% of the rear max (a scene that passed: 95% and 91%). A smaller front reads as a wedge, not a mouse.
+- **Blur only on fast frames.** At rest and mid-slow travel, copy count is 1 and there is no `plus-lighter`. On the fastest frames (pop, tear-off, burst) copy count is ≥ 2 and the trail follows the path, not a Gaussian blob.
+- **Compare stills.** Hold reference and replica at the same timestamps (and a no-blur vs blur triplet of each peak frame). Tune shutter on the live scene before shipping (and before re-encoding, if you export).
+- **Reduced motion.** With `prefers-reduced-motion: reduce` the panel is a still, `enabled` is false, and no copy uses `plus-lighter`.
+- **Live budget.** 60 rAF/s, no frame over 20ms. Pause off-screen scenes with IntersectionObserver.
+
+## Optional: export to video
+
+After the live scene ships, you can capture the same `render(t)` loop as a deterministic 60fps H.264 MP4. Install the extra tools next to the page:
+
+```
+npm i playwright-core
+```
+
+Capture needs Chrome (or `CHROME_PATH=/path/to/chrome`) and `ffmpeg`. Copy [record.cjs](record.cjs) into the page folder if it is not already there.
 
 `window.__seek(t)` ([example.html](example.html) has a working one) must: `gsap.ticker.sleep()`; for each scene, `tl.pause()`, `tl.totalTime(max(0, t − 1/60), true)`, `prime()`, `tl.totalTime(t, true)`, fix the shutter clock, `render()`.
 
@@ -213,16 +247,7 @@ Render at least two loops (4.0s of a 2.0s cycle). No audio. For a side-by-side v
 
 To capture a true no-blur still, set `ISO.MB.enabled = false`.
 
-## QA (block the encode if any fail)
-
-- **Uniform stroke in rotation.** Scrub a flip or tip. Outline width must stay 3px × k; if it fattens or thins, a transform is scaling the path — re-project instead.
-- **Loop seam.** Diff frame 0 against frame `LOOP×60` captured in the same session. Chromium rasterises the same path with sub-pixel noise, so a diff of zero is not the bar: on the clean `example.html` it is max channel delta 23/255 on 75 pixels. Fail when any pixel exceeds 48/255, or when a visible pop, a leftover object, or a fade-out of the hero appears. Fix the pose, don't dissolve it.
-- **Paint order and footprints.** `ISO.overlaps(items)` is `[]`, and every grid part that overlaps a neighbour in x or y paints after the one behind it.
-- **Proportions of organic shells.** Front-half max width is 90–95% of the rear max, and the narrowest waist is at least 85% of the rear max (a scene that passed: 95% and 91%). A smaller front reads as a wedge, not a mouse.
-- **Blur only on fast frames.** At rest and mid-slow travel, copy count is 1 and there is no `plus-lighter`. On the fastest frames (pop, tear-off, burst) copy count is ≥ 2 and the trail follows the path, not a Gaussian blob.
-- **Compare stills.** Hold reference and replica at the same timestamps (and a no-blur vs blur triplet of each peak frame). Tune shutter before re-encoding.
-- **Reduced motion.** With `prefers-reduced-motion: reduce` the panel is a still, `enabled` is false, and no copy uses `plus-lighter`.
-- **Live budget.** 60 rAF/s, no frame over 20ms. Pause off-screen scenes with IntersectionObserver.
+Block the encode if any **QA** check fails.
 
 ## Pitfalls that change the output
 
