@@ -1,0 +1,45 @@
+/* Shared panel + stroke tokens.
+   --k = panel px / 380, set by ISO.fit(svg) on the figure. A tighter viewBox zooms geometry, never strokes. */
+:root {
+  --page: #e6e5ea;
+  --paper: #ffffff;
+  --ink: #0a0a0a;
+  --g1: #e4e4e4;
+  --g2: #cccccc;
+  --g3: #a5a5a5;
+  --cast: #646464;
+}
+html, body { margin: 0; height: 100%; background: var(--page); }
+body { display: grid; place-items: center; }
+figure {
+  margin: 0;
+  width: min(92vmin, 760px);
+  aspect-ratio: 1;
+  background: var(--paper);
+  border-radius: 24px;
+  overflow: hidden;
+  --k: 1;
+}
+/* ?cap (record.cjs adds it): the panel fills the shorter viewport side, square, no corners */
+body.cap figure { width: 100vmin; border-radius: 0; }
+figure svg { display: block; width: 100%; height: 100%; }
+/* every shape tag, not only path/line: rect, circle, ellipse and polygon would otherwise scale their strokes */
+svg path, svg line, svg polyline, svg polygon, svg rect, svg circle, svg ellipse {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.o    { stroke: var(--ink); stroke-width: calc(3px * var(--k)); }
+.d    { stroke: var(--ink); stroke-width: calc(2px * var(--k)); fill: none; }
+.k    { stroke: var(--ink); stroke-width: calc(2px * var(--k)); }
+.dash { stroke: var(--ink); stroke-width: calc(1.6px * var(--k)); fill: none; stroke-linecap: butt; stroke-dasharray: 5 4; }
+/* thin tokens: dense grids, seams, ribs (fill none, round caps) */
+.ks   { stroke: var(--ink); stroke-width: calc(1.15px * var(--k)); fill: none; }  /* cap silhouette in a dense grid */
+.seam { stroke: var(--ink); stroke-width: calc(1.4px * var(--k)); fill: none; }   /* panel seams, parting lines */
+.rib  { stroke: var(--ink); stroke-width: calc(1.05px * var(--k)); fill: none; }  /* fine ribs, knurling */
+.ink  { fill: var(--ink); }
+.paper { fill: var(--paper); }
+.g1 { fill: var(--g1); }
+.g2 { fill: var(--g2); }
+.g3 { fill: var(--g3); }
+.cast { fill: var(--cast); }

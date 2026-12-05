@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>flat-isometric-motion: minimal example</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<figure><svg id="s" viewBox="0 0 380 380" role="img" aria-label="A flat isometric block hopping across a pad"></svg></figure>
+<script src="gsap.min.js"></script>
+<script src="iso-engine.js"></script>
+<script>
+// One hero (a block that hops pad end to pad end), one 2.0s loop, pose(t) is a pure function of time.
+(() => {
+  const { v, projector, pathOf, el, shutterClock } = ISO;
+  const svg = document.getElementById('s');
+  const LOOP = 2;
+  const ex = [0.894, 0.447], ey = [0.894, -0.447];                  // 2:1 dimetric
+  const P = projector([120, 190], ex, ey), V = P.V;
+  const clock = shutterClock();
+
+  const box = (x0, y0, z0, x1, y1, z1) => [                          // visible faces only: dot(n, V) > 0
+    { n: [0, 0, 1],  q: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], cls: 'paper' },
+    { n: [0, -1, 0], q: [[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], cls: 'g1' },
+    { n: [1, 0, 0],  q: [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]], cls: 'g2' },
+  ].filter((F) => v.dot(F.n, V) > 0);
+
+  const gShadow = el('g', {}, svg), gPad = el('g', {}, svg), gHero = el('g', {}, svg);
+
+  // static pad: ground shadow first, then faces, then one 3px outline
+  const PAD = [0, 0, 0, 150, 70, 8];
+  el('path', { d: pathOf([[0, 0, 0], [150, 0, 0], [150, 70, 0], [0, 70, 0]].map(P).map((p) => [p[0] - 9, p[1] + 10])), class: 'ink' }, gShadow);
+  box(...PAD).forEach((F) => el('path', { d: pathOf(F.q.map(P)), class: 'o ' + F.cls }, gPad));
+
+  // hero: 28 x 28 x 20 block, x travels 20 -> 100 and back, hops with a ballistic arc
+  const S = 28, H = 20;
+  const ease = gsap.parseEase('power2.inOut');
+  function pose(t) {
+    const p = (((t % LOOP) + LOOP) % LOOP) / LOOP, leg = p < 0.5 ? p * 2 : 2 - p * 2;
+    const x = 20 + 80 * ease(leg), z = 8 + 4 * 30 * leg * (1 - leg);
+    return { x, y: 20, z };
+  }
+  const corners = (s) => [[s.x, s.y, s.z], [s.x + S, s.y, s.z], [s.x, s.y + S, s.z + H], [s.x + S, s.y + S, s.z + H]];
+  function drawBlock(L, s) {
+    box(s.x, s.y, s.z, s.x + S, s.y + S, s.z + H).forEach((F, i) => L.faces[i].setAttribute('d', pathOf(F.q.map(P))));
+  }
+  // makeCopy(g, i) builds one copy and returns a handle; the engine adds handle.g = g
+  const fx = ISO.echo(gHero, (g) => ({
+    faces: [0, 1, 2].map((i) => el('path', { class: 'o ' + ['paper', 'g1', 'g2'][i] }, g)),
+  }));
+
+  function render(t) {
+    clock.tick();
+    const win = fx.open() * clock.dt;
+    const ppu = svg.__k || 1;                                         // screen px per viewBox unit
+    const a = corners(pose(t - win / 2)).map(P), b = corners(pose(t + win / 2)).map(P);
+    const streak = win ? ISO.travel(a, b, ppu) : 0;                   // px on screen, never viewBox units
+    render.streak = streak;
+    fx.paint((L, u) => drawBlock(L, pose(t + u * win)), streak);
+  }
+
+  const tl = gsap.timeline({ repeat: -1, onUpdate: () => render(tl.time()) });
+  tl.set({}, {}, LOOP);
+  const measure = ISO.fit(svg);                                       // sets --k and svg.__k
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ISO.MB.enabled = false; tl.pause(); tl.time(0.3); render(0.3); }
+
+  window.__seek = (t) => {
+    gsap.ticker.sleep();
+    tl.pause();
+    tl.totalTime(Math.max(0, t - 1 / 60), true);                       // prime the previous frame (GSAP-state objects only)
+    clock.fixed = true;
+    tl.totalTime(t, true);
+    measure();
+    render(tl.time());
+  };
+  window.__ISO = ISO; window.__render = render;
+})();
+</script>
+</body>
+</html>
