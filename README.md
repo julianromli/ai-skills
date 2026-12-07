@@ -25,7 +25,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `collapsible-sidebar` | Sidebar collapse with allow-discrete label fades |
 | `design-system-from-codebase` | Build a public design system site from an app codebase, then keep it in sync |
 | `design-engineer-router` | Picks and runs Emil Kowalski design skills on every UI task (emil-* skills not included) |
-| `design-process` | 5-step first-principles AI design process with Paper + Mobbin MCP and two human gates |
+| `design-process` | 5-step first-principles AI design process for any AI canvas tool (Paper, Wonder, pen.dev, Figma MCP, Figma Console MCP, and more), Mobbin references placed on the canvas, two human gates |
 | `composition-patterns` | Scalable React composition patterns |
 | `convex-best-practices` | Production-ready Convex app guidance |
 | `deploy-to-vercel` | Vercel deployment workflows |
