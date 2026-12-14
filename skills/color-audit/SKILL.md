@@ -3,15 +3,16 @@ name: color-audit
 description: >-
   Audit how color is used on a rendered screen or codebase against Isaac's
   "Color for Designers" checklist. Takes a URL, local HTML file, screenshot or
-  source folder and measures it (greyscale test, 60-30-10, brand + neutrals,
-  50-900 scales, role names, red/green discipline, one clickable color,
-  hover/pressed/focus/disabled states, dark mode, contrast, color-only signals,
-  perceived lightness, tinted greys and shadows, colors judged in place), then
-  reports findings by severity with an annotated sheet. Use when the user says
-  audit the colors, check the color, review the palette, greyscale test,
-  60-30-10, is my color usage good, does the dark mode look right, color review,
-  color QA, or asks to review colors on a page, screenshot, PR or design before
-  shipping. Report-only by default.
+  source folder, captures pages with the agent-browser CLI and measures them
+  (greyscale test, 60-30-10, brand + neutrals, 50-900 scales, role names,
+  red/green discipline, one clickable color, hover/pressed/focus/disabled
+  states, dark mode, contrast, color-only signals, perceived lightness, tinted
+  greys and shadows, colors judged in place), then reports findings by severity
+  with an annotated sheet. Use when the user says audit the colors, check the
+  color, review the palette, greyscale test, 60-30-10, is my color usage good,
+  does the dark mode look right, color review, color QA, or asks to review
+  colors on a page, screenshot, PR or design before shipping. Report-only by
+  default.
 ---
 # Color audit
 
@@ -19,18 +20,62 @@ Checks a screen the way Isaac's "Color for Designers" article teaches it, but wi
 
 Deeper detail lives in two sibling skills and this one stands without them: `better-colors` (token structure, ramps, contrast files) and `emil-color` (oklch values, repairing a failing pair by moving L). Use them to go deeper or to fix, not to run the audit.
 
-## Setup (once, ~10 s)
+## Setup (once, about 10 s)
+Two things, both work on macOS and Linux:
+1. The browser driver, Vercel's agent-browser CLI: `npm i -g agent-browser && agent-browser install` (Linux also needs `agent-browser install --with-deps`). Docs: https://agent-browser.dev, `agent-browser skills get core`.
+2. The scorer's Python (3.9+, only Pillow and numpy, no browser library), in a venv outside the skill folder:
 ```
-bash <skill-dir>/scripts/setup.sh      # prints the venv python to use; needs Chrome or installs Playwright's Chromium
+PY=$(bash <skill-dir>/scripts/setup.sh)      # creates ~/.cache/color-audit/venv, prints its python
 ```
-`<skill-dir>` is this skill's folder (the one containing this SKILL.md). Use that python for everything below. Needs `playwright numpy pillow`.
+Nothing in this skill imports Playwright.
 
-## Run
+## Run (the short way)
 ```
 PY=$(bash <skill-dir>/scripts/setup.sh)
-$PY <skill-dir>/scripts/audit_screen.py <https://url | page.html | shot.png> --out ./color-audit-out [--src ./repo] [--brand "#hex"] [--no-dark] [--no-states] [--width 1440]
+$PY <skill-dir>/scripts/audit_screen.py <https://url | page.html | shot.png | ./repo> --out ./color-audit-out [--src ./repo] [--brand "#hex"] [--no-dark] [--no-states] [--width 1440]
 ```
-It writes `report.md`, `findings.json`, `sheet.png`, `light.png`, `dark.png`, `grey.png` and prints the counts. A URL or HTML file runs everything: Playwright loads it in light, then dark (via `prefers-color-scheme`, falling back to a `.dark` / `data-theme` toggle), reads the DOM and CSS, hovers, presses and Tabs through a sample of real controls, and measures pixels. A screenshot runs the pixel checks only and lists the rest as Not verified. `--src` adds `scan_code.py` (token names, literals, black shadows, `outline: none`, hover-without-focus) with `path:line` locations.
+For a URL or HTML file this runs `scripts/capture.py` (which only issues agent-browser commands, listed below) into `--out` and then scores it. It writes `report.md`, `findings.json`, `sheet.png`, `light.png`, `dark.png`, `grey.png` and prints the counts. A screenshot runs the pixel checks only and lists the rest as Not verified. A source folder runs the code scan only. `--src` adds `scan_code.py` (token names, literals, black shadows, `outline: none`, hover-without-focus) with `path:line` locations.
+
+## Capture with agent-browser (what capture.py runs; do these by hand when you need to look around or recover)
+Use your own session name and the launch args on the first command, because launch args stick to the browser:
+```
+AB="agent-browser --session color-audit --args --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
+OUT=./color-audit-out; mkdir -p $OUT
+# 1. light
+$AB open <url>                              # a local file works as file:///abs/path/page.html
+$AB set viewport 1440 900
+$AB set media light                         # emulates prefers-color-scheme: light
+$AB wait --load load; $AB wait --load networkidle --timeout 6000    # the second one may time out on busy SPAs: fine
+# 2. wake lazy content, back to the top
+$AB eval --stdin <<'EOF'
+(async()=>{const H=document.documentElement.scrollHeight;for(let y=0;y<Math.min(H,7000);y+=Math.floor(innerHeight/2)){scrollTo(0,y);await new Promise(r=>setTimeout(r,90))}scrollTo(0,0);await new Promise(r=>setTimeout(r,500));return H})()
+EOF
+# 3. read the DOM + CSS (JSON comes back under data.result)
+( echo "("; cat <skill-dir>/scripts/dom_probe.js; echo ")()" ) | $AB --json eval --stdin | $PY -c 'import sys,json;print(json.dumps(json.load(sys.stdin)["data"]["result"]))' > $OUT/light-dom.json
+# 4. screenshot, whole page
+$AB screenshot --full $OUT/light.png
+# 5. dark: same page, same session
+$AB set media dark                          # emulates prefers-color-scheme: dark, no reload needed
+#    repeat 2-4, writing $OUT/dark-dom.json and $OUT/dark.png
+```
+**Dark mode method.** `set media dark` is the primary one (agent-browser sets the emulated media feature through CDP). If almost nothing changes (under 10% of elements change color), the site keys dark mode off a class or attribute, so `capture.py` also does `set media light`, runs `document.documentElement.classList.add('dark')` plus `data-theme='dark'` and `style.colorScheme='dark'` via `eval`, and saves `dark-class-dom.json` and `dark-class.png`. The scorer uses the media capture when it differs from light by pixels, else the class capture (reported as "class/data-theme toggle (simulated)"), else it treats a dark-by-default page as the dark theme.
+
+**Hover, pressed, focus** (what `states.json` holds). `dom_probe.js` tags every element with `data-ca-id` and defines `window.__caSigTree(el)` (computed color, background, border, outline, shadow, decoration, opacity, transform, filter, weight of the element and its first 8 descendants). For about 10 sampled controls (buttons first, one per visual signature):
+```
+$AB eval --stdin <<< "…scrollIntoView({block:'center',behavior:'instant'}) of [data-ca-id=N], return its center x,y and whether it is the top element there…"
+$AB mouse move 2 2                          # park the pointer elsewhere; eval __caSigTree → baseline
+$AB mouse move <x> <y>                      # wait ~400 ms for transitions; eval __caSigTree → hover
+$AB mouse down left                         # wait ~260 ms; eval __caSigTree → pressed
+$AB mouse move 2 2; $AB mouse up left
+$AB screenshot '[data-ca-id="N"]' $OUT/state-hover.png     # element screenshot (also state-press.png), first control only
+# keyboard: reset focus, then Tab through the first 14 stops
+$AB press Tab                               # eval: document.activeElement's data-ca-id and __caSigTree → focus
+$AB screenshot $OUT/state-focus.png
+$AB close
+```
+The scorer diffs the signatures, so an element with no visible change on hover, press or focus is a finding. Only `capture.py` writes `states.json` in the format the scorer reads; do not hand-write it, rerun `capture.py --no-dark` instead. Score a folder with `$PY <skill-dir>/scripts/audit_screen.py --capture $OUT --out $OUT`.
+
+Why the launch args: headless Chrome reports `(hover: none)` and `(pointer: coarse)`, so Tailwind v4 style `hover:` rules (wrapped in `@media (hover: hover)`) never apply and every control looks like it has no hover state. The `--blink-settings` args make it report a mouse. Without them hover findings are false positives.
 
 Per-point thresholds, fix recipes and the article mapping: `reference/article-checklist.md`.
 
@@ -94,5 +139,7 @@ Group under the article point each finding breaks, ordered by severity, one row 
 - Cross-origin stylesheets can hide tokens and state rules; the report says how many were blocked.
 - No dark variant found = dark checks are Not verified (unless the page is dark by default, then its default view is judged as the dark theme).
 - Hover probes miss JS-only hover that needs real timing; a "no hover" finding on a Framer/animated site is a prompt to look, not a verdict.
+- agent-browser's headless Chrome identifies itself as HeadlessChrome. A site that serves a bot wall to it gives a wall to audit: check `light.png` first, and set `AGENT_BROWSER_USER_AGENT` if needed.
+- Pages taller than 7000 px are scored on their top 7000 px (the rest is not looked at); very tall pages (over about 16000 px) may fail the full-page screenshot, then capture at a shorter viewport or screenshot a section.
 - The brand/clickable color is detected (most common filled interactive color, links that merely use the body text color ignored). It can pick the wrong button. If the report names a brand color that is not the brand, re-run with `--brand "#hex"`.
 - Auth-gated screens: ask for a screenshot or a logged-in HTML export; do not log in for the user.

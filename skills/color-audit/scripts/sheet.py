@@ -4,8 +4,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from colorlib import *
 
-FONTS = ["/usr/share/fonts/truetype/sand-box/google/Geist/Geist-VariableFont_wght.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
-MONO = ["/usr/share/fonts/truetype/sand-box/google/Geist Mono/GeistMono-VariableFont_wght.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"]
+FONTS = ["/usr/share/fonts/truetype/sand-box/google/Geist/Geist-VariableFont_wght.ttf",
+         "/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf"]
+MONO = ["/usr/share/fonts/truetype/sand-box/google/Geist Mono/GeistMono-VariableFont_wght.ttf",
+        "/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Monaco.ttf", "/Library/Fonts/Courier New.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/usr/share/fonts/dejavu/DejaVuSansMono.ttf", "/usr/share/fonts/TTF/DejaVuSansMono.ttf"]
 def font(sz, mono=False):
     for p in (MONO if mono else FONTS):
         if os.path.exists(p):

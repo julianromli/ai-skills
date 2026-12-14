@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""color-audit: audit the RENDERED screen against Isaac's "Color for Designers" checklist.
+"""color-audit: score a captured screen against Isaac's "Color for Designers" checklist.
 
-  audit_screen.py <url | file.html | screenshot.png> [--out DIR] [--width 1440] [--height 900]
-                  [--no-dark] [--no-states] [--src DIR]
+  audit_screen.py <https://url | page.html>  [--out DIR] [--width 1440] [--height 900] [--no-dark] [--no-states] [--src DIR] [--brand "#hex"]
+        runs scripts/capture.py (agent-browser) into --out, then scores it
+  audit_screen.py --capture DIR [--out DIR] [--src DIR]       score a capture folder an agent already made with agent-browser
+  audit_screen.py shot.png [--out DIR] [--src DIR]            screenshot: pixel checks only
+  audit_screen.py ./repo                                      source folder: code scan only (token names, literals, shadows, outline:none)
 
 Writes in --out: report.md, findings.json, sheet.png, light.png, dark.png (if any), grey.png.
-Image input runs the pixel checks only; everything that needs the DOM is listed as "Not verified".
+No browser code lives here: the browser is driven by the agent-browser CLI (capture.py or the commands in SKILL.md).
 """
 import sys, os, re, json, argparse, math, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,112 +18,63 @@ from colorlib import *
 import scale as scalelib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CHROME = next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
 MAX_H = 7000
 SEV = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 
-# ----------------------------------------------------------------- capture
-def capture(target, scheme, width, height, out, tag, probe=False, force_dark_class=False):
-    from playwright.sync_api import sync_playwright
-    js = open(os.path.join(HERE, "dom_probe.js")).read()
-    url = target if re.match(r"^https?://", target) else "file://" + os.path.abspath(target)
-    with sync_playwright() as p:
-        kw = dict(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
-        if CHROME: kw["executable_path"] = CHROME
-        br = p.chromium.launch(**kw)
-        ctx = br.new_context(viewport={"width": width, "height": height}, color_scheme=scheme, device_scale_factor=1,
-                             user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36")
-        page = ctx.new_page()
-        try: page.goto(url, wait_until="load", timeout=45000)
-        except Exception as e: print("goto warn:", e)
-        try: page.wait_for_load_state("networkidle", timeout=6000)
-        except Exception: pass
-        if force_dark_class:
-            page.evaluate("""()=>{const r=document.documentElement;r.classList.add('dark');r.classList.remove('light');
-                r.setAttribute('data-theme','dark');r.setAttribute('data-mode','dark');r.style.colorScheme='dark'}""")
-            page.wait_for_timeout(400)
-        # trigger lazy content, then back to top
-        H = page.evaluate("document.documentElement.scrollHeight")
-        for y in range(0, min(H, MAX_H), height // 2):
-            page.evaluate(f"window.scrollTo(0,{y})"); page.wait_for_timeout(90)
-        page.evaluate("window.scrollTo(0,0)"); page.wait_for_timeout(500)
-        # kill cookie-banner-ish fixed overlays? no: report what is rendered.
-        dom = page.evaluate(js)
-        h = min(dom["scroll"]["h"], MAX_H)
-        png = os.path.join(out, f"{tag}.png")
-        page.screenshot(path=png, full_page=True, clip=None) if dom["scroll"]["h"] <= MAX_H else page.screenshot(path=png, clip={"x": 0, "y": 0, "width": width, "height": MAX_H}, full_page=True)
-        states = probe_states(page, dom) if probe else None
-        br.close()
-    return dom, png, states
+# ----------------------------------------------------------------- capture folder
+def read_json(path):
+    with open(path) as f: return json.load(f)
 
 SIG = ['color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'outlineStyle', 'outlineColor', 'outlineWidth', 'boxShadow',
        'textDecorationLine', 'opacity', 'transform', 'filter', 'fontWeight', 'borderBottomWidth', 'borderBottomColor', 'backgroundImage']
 
-def probe_states(page, dom):
-    """Hover / pressed / keyboard focus on a sample of real interactive elements; compare computed styles."""
-    els = [e for e in dom["elements"] if e["interactive"] and not e["disabled"] and e["inputType"] not in ("hidden",)]
-    ids = [e["id"] for e in els[:250]]
-    getsig = "(id)=>{const el=document.querySelector(`[data-ca-id=\"${id}\"]`);return el?window.__caSigTree(el):null}"
-    base = {i: page.evaluate(getsig, i) for i in ids}
-    # sample by visual signature, buttons first
-    seen, sample = set(), []
-    order = sorted(els, key=lambda e: (0 if e["tag"] == "button" or e["role"] == "button" else 1 if e["tag"] == "a" else 2))
-    for e in order:
-        key = (e["tag"], e["role"], tuple(e["fg"]), tuple(e["bgOwn"]), tuple(e["borderColor"]))
-        if key in seen or e["id"] not in base: continue
-        if not (e["hasText"] or e["hasIconChild"] or e["tag"] in ("input", "select", "textarea")): continue
-        seen.add(key); sample.append(e)
-        if len(sample) >= 10: break
+def sig_diff(a, b):   # a, b = signature lists for the element and its first descendants
+    if not a or not b: return []
+    ch = set()
+    for x, y in zip(a, b):
+        ch |= {k for k in SIG if x.get(k) != y.get(k)}
+    return sorted(ch, key=SIG.index)
+
+def states_from_raw(raw, dom):
+    """Turn the raw hover / pressed / Tab signatures capture.py saved into the per-element results the checks read."""
+    byid = {e["id"]: e for e in dom["elements"]}
     res = {}
-    def diff(a, b):   # a, b = signature lists for the element and its first descendants
-        if not a or not b: return []
-        ch = set()
-        for x, y in zip(a, b):
-            ch |= {k for k in SIG if x[k] != y[k]}
-        return sorted(ch, key=SIG.index)
-    for e in sample:
+    for p in raw.get("probes", []):
+        e = byid.get(p["id"])
+        if not e: continue
         r = {"sel": e["sel"], "text": e["text"], "rect": e["rect"], "hover": [], "active": [], "tag": e["tag"], "probed": False}
-        try:
-            loc = page.locator(f'[data-ca-id="{e["id"]}"]').first
-            loc.scroll_into_view_if_needed(timeout=1500)
-            bb = loc.bounding_box()
-            if not bb: res[e["id"]] = r; continue
-            cx, cy = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
-            top = page.evaluate("([x,y,id])=>{const t=document.elementFromPoint(x,y);const el=document.querySelector(`[data-ca-id=\"${id}\"]`);return !!(t&&el&&(el===t||el.contains(t)||t.contains(el)))}", [cx, cy, e["id"]])
-            if not top: res[e["id"]] = r; continue
-            page.mouse.move(2, 2); page.wait_for_timeout(120)
-            b0 = page.evaluate(getsig, e["id"])
-            page.mouse.move(cx, cy); page.wait_for_timeout(380)
-            r["hover"] = diff(b0, page.evaluate(getsig, e["id"]))
-            page.mouse.down(); page.wait_for_timeout(260)
-            r["active"] = [k for k in diff(b0, page.evaluate(getsig, e["id"])) if k not in r["hover"]] or [k for k in diff(b0, page.evaluate(getsig, e["id"]))]
-            page.mouse.move(2, 2); page.mouse.up(); page.wait_for_timeout(150)
+        if p.get("probed") and p.get("base") and p.get("hover") and p.get("active"):
+            r["hover"] = sig_diff(p["base"], p["hover"])
+            r["active"] = [k for k in sig_diff(p["base"], p["active"]) if k not in r["hover"]] or sig_diff(p["base"], p["active"])
             r["probed"] = True
-        except Exception as ex:
-            r["err"] = str(ex)[:80]
+        elif p.get("err"): r["err"] = p["err"]
         res[e["id"]] = r
-    # keyboard focus: Tab through the first 14 focusables
+    base = {int(k): v for k, v in (raw.get("base") or {}).items()}
     focus = []
-    try:
-        page.evaluate("window.scrollTo(0,0); document.activeElement && document.activeElement.blur()")
-        page.mouse.move(2, 2)
-        for _ in range(14):
-            page.keyboard.press("Tab"); page.wait_for_timeout(260)
-            fid = page.evaluate("()=>{const a=document.activeElement;return a&&a.getAttribute?a.getAttribute('data-ca-id'):null}")
-            if fid is None or int(fid) not in base: continue
-            fid = int(fid); cur = page.evaluate(getsig, fid); d = diff(base[fid], cur)
-            cur = cur[0] if cur else None
-            e = next((x for x in els if x["id"] == fid), None)
-            ua_only = bool(cur and cur["outlineStyle"] == "auto" and set(d) <= {"outlineStyle", "outlineColor", "outlineWidth"})
-            focus.append({"id": fid, "sel": e["sel"] if e else "", "text": e["text"] if e else "", "rect": e["rect"] if e else None, "changed": d, "uaOnly": ua_only,
-                          "visible": bool(d) and cur["outlineStyle"] != "none" or bool(set(d) - {"outlineStyle", "outlineColor", "outlineWidth"})})
-    except Exception as ex:
-        focus.append({"err": str(ex)[:80]})
+    for f in raw.get("focus", []):
+        if "err" in f: focus.append({"err": f["err"]}); continue
+        fid = int(f["id"])
+        if fid not in base or not f.get("sig"): continue
+        d = sig_diff(base[fid], f["sig"]); cur = f["sig"][0]
+        e = byid.get(fid)
+        ua_only = bool(cur and cur["outlineStyle"] == "auto" and set(d) <= {"outlineStyle", "outlineColor", "outlineWidth"})
+        focus.append({"id": fid, "sel": e["sel"] if e else "", "text": e["text"] if e else "", "rect": e["rect"] if e else None, "changed": d, "uaOnly": ua_only,
+                      "visible": bool(d) and cur["outlineStyle"] != "none" or bool(set(d) - {"outlineStyle", "outlineColor", "outlineWidth"})})
     return {"elements": res, "focus": focus}
+
+def run_capture(a):
+    """One-shot convenience: run scripts/capture.py (agent-browser) for a URL or HTML file."""
+    import subprocess
+    cmd = [sys.executable, os.path.join(HERE, "capture.py"), a.target, "--out", a.out, "--width", str(a.width), "--height", str(a.height)]
+    if a.no_dark: cmd.append("--no-dark")
+    if a.no_states: cmd.append("--no-states")
+    r = subprocess.run(cmd)
+    if r.returncode != 0: sys.exit("capture failed (see above). Is agent-browser installed?  npm i -g agent-browser && agent-browser install")
 
 # ----------------------------------------------------------------- pixels
 def load_img(path):
-    return np.asarray(Image.open(path).convert("RGB"))
+    im = np.asarray(Image.open(path).convert("RGB"))
+    return im[:MAX_H]
 
 PHOTO_TAGS = {"img", "video", "canvas", "picture", "iframe"}
 def photo_mask(shape, dom):
@@ -971,34 +925,58 @@ def build_report(X, findings):
     L.append("- Eyes still decide: perceived lightness, whether hierarchy reads in the greyscale image, and the in-place crops on the sheet.")
     return "\n".join(L), findings
 
+def code_only(a):
+    import scan_code
+    sf = scan_code.scan(a.target); os.makedirs(a.out, exist_ok=True)
+    L = [f"# Color audit (code only): {a.target}", "", "Only the source scan ran: no rendered page, so contrast, states, dark mode and pixel checks are Not verified.", ""]
+    for f in sorted(sf["findings"], key=lambda f: SEV[f["severity"]]):
+        L.append(f"- **{f['severity']} {f['check']}** {f['title']}")
+        for l in f["locations"][:5]: L.append(f"  - {l}")
+    L += ["", "\x60\x60\x60json", json.dumps(sf["metrics"], indent=1), "\x60\x60\x60"]
+    open(os.path.join(a.out, "report.md"), "w").write("\n".join(L))
+    json.dump({"target": a.target, "metrics": sf["metrics"], "findings": sf["findings"]}, open(os.path.join(a.out, "findings.json"), "w"), indent=1, default=str)
+    sev = collections.Counter(f["severity"] for f in sf["findings"])
+    print(f"{a.target}: code scan HIGH {sev['HIGH']} MEDIUM {sev['MEDIUM']} LOW {sev['LOW']} -> {a.out}/report.md")
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("target"); ap.add_argument("--out", default="color-audit-out"); ap.add_argument("--width", type=int, default=1440); ap.add_argument("--height", type=int, default=900)
+    ap.add_argument("target", nargs="?"); ap.add_argument("--capture", help="folder written by capture.py / the agent-browser commands in SKILL.md")
+    ap.add_argument("--out", default=None); ap.add_argument("--width", type=int, default=1440); ap.add_argument("--height", type=int, default=900)
     ap.add_argument("--no-dark", action="store_true"); ap.add_argument("--no-states", action="store_true"); ap.add_argument("--src", help="also scan this source directory (scan_code.py)"); ap.add_argument("--brand", help="brand/clickable hex, overrides detection (e.g. #2563eb)")
     a = ap.parse_args()
+    if a.capture is None and a.target is None: ap.error("give a URL, an .html file, a screenshot, a source folder or --capture DIR")
+    if a.capture is None and a.target and os.path.isdir(a.target):
+        if os.path.exists(os.path.join(a.target, "capture.json")): a.capture = a.target
+        else:
+            a.out = a.out or "color-audit-out"; return code_only(a)
+    a.out = a.out or (a.capture if a.capture else "color-audit-out")
     os.makedirs(a.out, exist_ok=True)
     global BRAND_OVERRIDE; BRAND_OVERRIDE = a.brand
-    X = Ctx(); X.target, X.out, X.width = a.target, a.out, a.width
+    is_img = bool(a.target) and not a.capture and a.target.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
+    if not is_img and not a.capture:
+        run_capture(a); a.capture = a.out
+    X = Ctx(); X.target, X.out, X.width = (a.target or a.capture), a.out, a.width
     X.nv, X.metrics, X.brand, X.states, X.grey = [], {}, None, None, None
     X.ddom = X.dimg = None; X.dark_how = None; X.dark_is_default = False; X.in_place = []; X.lightness_items = []; X.brand_for_tint = None
-    is_img = a.target.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
     if is_img:
         X.dom = None; X.img = load_img(a.target); Image.fromarray(X.img).save(os.path.join(a.out, "light.png"))
         X.nv.append("DOM checks (names, clickable color, states, color-only, shadows, tokens) need a URL or HTML file; only pixel checks ran")
     else:
-        X.dom, png, X.states = capture(a.target, "light", a.width, a.height, a.out, "light", probe=not a.no_states)
-        X.img = load_img(png)
+        C = a.capture; meta = read_json(os.path.join(C, "capture.json")); X.target = meta.get("url", X.target)
+        X.dom = read_json(os.path.join(C, "light-dom.json")); X.img = load_img(os.path.join(C, "light.png"))
+        if os.path.abspath(C) != os.path.abspath(a.out): Image.fromarray(X.img).save(os.path.join(a.out, "light.png"))
+        sp = os.path.join(C, "states.json")
+        X.states = states_from_raw(read_json(sp), X.dom) if os.path.exists(sp) else None
     X.mask, X.photo_share = photo_mask(X.img.shape, X.dom)
     X.metrics["photo_excluded_share"] = round(X.photo_share, 3)
     X.stats = pixel_stats(X.img, X.mask)
-    if not a.no_dark and not is_img:
-        ddom, dpng, _ = capture(a.target, "dark", a.width, a.height, a.out, "dark")
-        dimg = load_img(dpng); n = min(dimg.shape[0], X.img.shape[0])
+    if not is_img and os.path.exists(os.path.join(a.capture, "dark.png")):
+        C = a.capture
+        ddom = read_json(os.path.join(C, "dark-dom.json")); dimg = load_img(os.path.join(C, "dark.png")); n = min(dimg.shape[0], X.img.shape[0])
         diff = np.abs(dimg[:n:6, ::6].astype(int) - X.img[:n:6, ::6].astype(int)).mean()
-        X.dark_how = "prefers-color-scheme"
-        if diff < 2.0:
-            ddom, dpng, _ = capture(a.target, "light", a.width, a.height, a.out, "dark", force_dark_class=True)
-            dimg = load_img(dpng); n = min(dimg.shape[0], X.img.shape[0])
+        X.dark_how = "prefers-color-scheme (agent-browser set media dark)"
+        if diff < 2.0 and os.path.exists(os.path.join(C, "dark-class.png")):
+            ddom = read_json(os.path.join(C, "dark-class-dom.json")); dimg = load_img(os.path.join(C, "dark-class.png")); n = min(dimg.shape[0], X.img.shape[0])
             diff = np.abs(dimg[:n:6, ::6].astype(int) - X.img[:n:6, ::6].astype(int)).mean()
             X.dark_how = "class/data-theme toggle (simulated)"
         if diff >= 2.0: X.ddom, X.dimg = ddom, dimg
@@ -1006,6 +984,7 @@ def main():
             X.ddom = X.dimg = None
             if page_bg_lch(X.dom, X.img)[1][0] < 0.35:   # the site is dark already: judge its default view as the dark theme
                 X.ddom, X.dimg, X.dark_how, X.dark_is_default = X.dom, X.img, "page is dark by default (no light variant)", True
+        if os.path.abspath(C) != os.path.abspath(a.out): Image.fromarray(load_img(os.path.join(C, "dark.png"))).save(os.path.join(a.out, "dark.png"))
     findings = []
     for fn in (check_contrast, check_status, check_click, check_states, check_color_only, check_scale_names, check_tints, check_lightness, check_in_place, check_dark, check_mute, check_greyscale, check_proportion_brand):
         try: findings += fn(X)
@@ -1016,13 +995,13 @@ def main():
         sf = scan_code.scan(a.src); findings += sf["findings"]; X.metrics["code_scan"] = sf["metrics"]
     md, findings = build_report(X, findings)
     open(os.path.join(a.out, "report.md"), "w").write(md)
-    json.dump({"target": a.target, "metrics": X.metrics, "not_verified": sorted(set(X.nv)), "findings": findings}, open(os.path.join(a.out, "findings.json"), "w"), indent=1, default=str)
+    json.dump({"target": X.target, "metrics": X.metrics, "not_verified": sorted(set(X.nv)), "findings": findings}, open(os.path.join(a.out, "findings.json"), "w"), indent=1, default=str)
     try:
         import sheet; sheet.make_sheet(X, findings, os.path.join(a.out, "sheet.png"))
     except Exception:
         import traceback; traceback.print_exc()
     sev = collections.Counter(f["severity"] for f in findings)
-    print(f"{a.target}: HIGH {sev['HIGH']} MEDIUM {sev['MEDIUM']} LOW {sev['LOW']} -> {a.out}/report.md")
+    print(f"{X.target}: HIGH {sev['HIGH']} MEDIUM {sev['MEDIUM']} LOW {sev['LOW']} -> {a.out}/report.md")
 
 if __name__ == "__main__":
     main()
