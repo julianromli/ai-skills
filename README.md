@@ -41,6 +41,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `make-interfaces-feel-better` | UI polish, motion, and interaction refinement |
 | `morphing-avatar-menu` | Morphing avatar-to-menu with dual layoutId springs in React + Motion |
 | `pdf` | PDF reading, generation, and review workflows |
+| `plus-lighter-text` | Text over colored backgrounds with mix-blend-mode: plus-lighter instead of opacity, so it reads like light instead of looking muddy |
 | `prd` | Product requirements and planning docs |
 | `react-best-practices` | React and Next.js performance patterns |
 | `react-native-skills` | React Native and Expo best practices |
