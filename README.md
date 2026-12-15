@@ -52,7 +52,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `scrollbar-gutter` | Prevent 12–15px horizontal layout shift with scrollbar-gutter: stable |
 | `seo-audit` | SEO auditing and diagnostics |
 | `shadcn` | shadcn/ui management and usage |
-| `sidebar-polish` | Parametric 5-knob sidebar alignment, mirrored spines, shared header/top-bar rhythm, and collapse to an icon rail that keeps icons and rows in place |
+| `sidebar-polish` | Build a new app sidebar from scratch or polish an existing one: parametric 5-knob alignment on one icon spine, mirrored spines, shared header/top-bar rhythm, and collapse to an icon rail that keeps icons and rows in place |
 | `skeleton-dither` | ASCII dither skeletons and decode reveals |
 | `social-content` | Social media content workflows |
 | `supabase-postgres-best-practices` | Postgres and Supabase optimization |
