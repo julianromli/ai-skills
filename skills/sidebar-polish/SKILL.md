@@ -85,7 +85,7 @@ Because `--sb-inset = (row - icon) / 2`, the horizontal distance from the row pi
 - **Proportional media marks:**
   - Workspace monogram box: `size: var(--sb-icon)`, `border-radius: calc(var(--sb-icon) / 4)` (`4px`), font size `calc(var(--sb-icon) * 0.625)` (`10px`), `line-height: 1`.
   - Color swatch (in place of icon): `size: calc(var(--sb-icon) * 0.875)` (`14px`), same `calc(var(--sb-icon) / 4)` radius, centered in the `--sb-icon` column.
-  - Footer avatar: `size: calc(var(--sb-icon) * 1.5)` (`24px`). Set the footer row's left padding to `calc(var(--sb-inset) - var(--sb-icon) / 4)`, so the avatar center lands on the spine. Always use this method, never a wrapper or a transform: the padding is computed from the knobs, so it follows `--sb-row`.
+  - Footer avatar: `size: var(--sb-icon)` (`16px`), `border-radius: 50%`, initials at `font-size: calc(var(--sb-icon) * 0.5)` (`8px`), `line-height: 1`. Give the footer row the same left padding as a nav row, `padding-left: var(--sb-inset)`, inside the footer's `padding: var(--sb-pad)`, and the same `gap: var(--sb-gap)`. The avatar then fills the icon column: its center lands on the spine (`pad + inset + icon/2`), and the footer name starts on `textX` (`spine + icon/2 + gap`), at `38`, `40`, and `44` for `--sb-row` `28`, `32`, and `40`. Never make the avatar larger than the icon: a centered avatar wider than the icon pushes the name past `textX` (a `24px` avatar put it `4px` off). Never pull the name back with a wrapper, a transform, or a negative margin.
 - **Icons:** use a `1.5px` stroke on every icon, and fill the `--sb-icon` box (`size-full`).
 
 ## 4. Motion & Interaction
@@ -98,7 +98,7 @@ Because `--sb-inset = (row - icon) / 2`, the horizontal distance from the row pi
 ## 5. Verification Checklist
 
 - [ ] All leading icons, monogram, and footer avatar share one exact spine (`--sb-spine`).
-- [ ] All nav labels start at one exact `textX` and truncate before any trailing count.
+- [ ] All nav labels, the brand label, and the footer name start at one exact `textX` and truncate before any trailing count.
 - [ ] All trailing actions, badges, chevrons, and the collapse button align on `rightItemX = W - spine`.
 - [ ] Sibling rows inside a group have `0px` gap; sections separate via `--sb-section`.
 - [ ] Sidebar header midline equals the main top bar midline (`--sb-band / 2`).
