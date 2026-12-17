@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light leak (light streak) preset</title>
+<style>
+  html, body { margin: 0; background: #f4f3f1; }
+  .panel {
+    position: relative; width: 640px; height: 657px; overflow: hidden; isolation: isolate;
+    background: #a4b2bf;
+  }
+  .panel > svg.art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas.grain {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    mix-blend-mode: overlay; opacity: .14; pointer-events: none; z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="panel" id="panel">
+  <svg class="art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="bandsCore" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2">
+        <stop offset="0" stop-color="#8e9cb4"/>
+        <stop offset=".12" stop-color="#96a3b6"/>
+        <stop offset=".20" stop-color="#9ca9b8"/>
+        <stop offset=".26" stop-color="#a2b1bd"/>
+        <stop offset=".29" stop-color="#a0b2bd"/>
+        <stop offset=".32" stop-color="#97a9b5"/>
+        <stop offset=".35" stop-color="#8b9aa8"/>
+        <stop offset=".37" stop-color="#8292a2"/>
+        <stop offset=".41" stop-color="#74849a"/>
+        <stop offset=".44" stop-color="#70829c"/>
+        <stop offset=".47" stop-color="#6a7d9a"/>
+        <stop offset=".50" stop-color="#607494"/>
+        <stop offset=".53" stop-color="#52628a"/>
+        <stop offset=".565" stop-color="#454a6c"/>
+        <stop offset=".60" stop-color="#352838"/>
+        <stop offset=".64" stop-color="#311722"/>
+        <stop offset=".68" stop-color="#2e111b"/>
+        <stop offset=".73" stop-color="#2e1520"/>
+        <stop offset=".79" stop-color="#31243a"/>
+        <stop offset=".86" stop-color="#383c66"/>
+        <stop offset="1" stop-color="#454d7c"/>
+      </linearGradient>
+      <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2"><stop offset="0.552" stop-color="#7aa4dc" stop-opacity="0"/><stop offset="0.564" stop-color="#8ab2e4" stop-opacity="0.38"/><stop offset="0.573" stop-color="#98bcea" stop-opacity="0.52"/><stop offset="0.582" stop-color="#8ab2e4" stop-opacity="0.36"/><stop offset="0.594" stop-color="#7aa4dc" stop-opacity="0"/></linearGradient>
+      <linearGradient id="fadeStreak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+        <stop offset="0" stop-color="#fff"/>
+        <stop offset=".30" stop-color="#fff"/>
+        <stop offset=".46" stop-color="#fff" stop-opacity=".6"/>
+        <stop offset=".60" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <mask id="mStreak"><rect x="-30" y="-30" width="160" height="160" fill="url(#fadeStreak)"/></mask>
+      <filter id="streakBlur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.3"/></filter>
+      <filter id="core" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.5"/></filter>
+      <filter id="soft" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feGaussianBlur stdDeviation="3.2"/>
+      </filter>
+      <!-- across the beams: 41deg gradient line == beams leaning 49deg from vertical -->
+      <linearGradient id="base" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2">
+        <stop offset="0" stop-color="#97a4b8"/>
+        <stop offset=".45" stop-color="#a3afbc"/>
+        <stop offset=".75" stop-color="#a9b8c0"/>
+        <stop offset="1" stop-color="#9fb0bc"/>
+      </linearGradient>
+      <linearGradient id="bandsTop" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2">
+        <stop offset="0" stop-color="#8b99b3"/>
+        <stop offset=".14" stop-color="#93a0b6"/>
+        <stop offset=".22" stop-color="#9aa7b8"/>
+        <stop offset=".30" stop-color="#a3b1bd"/>
+        <stop offset=".36" stop-color="#9daeb9"/>
+        <stop offset=".42" stop-color="#747d89"/>
+        <stop offset=".48" stop-color="#4a4048"/>
+        <stop offset=".54" stop-color="#2e1822"/>
+        <stop offset=".60" stop-color="#2e151c"/>
+        <stop offset=".68" stop-color="#2e1622"/>
+        <stop offset=".78" stop-color="#30233a"/>
+        <stop offset=".88" stop-color="#33355e"/>
+        <stop offset="1" stop-color="#3d4270"/>
+      </linearGradient>
+      <linearGradient id="bandsLow" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2">
+        <stop offset="0" stop-color="#97a4b8"/>
+        <stop offset=".40" stop-color="#a6b3bd"/>
+        <stop offset=".58" stop-color="#a9b8c0"/>
+        <stop offset=".70" stop-color="#93a4b6"/>
+        <stop offset=".80" stop-color="#6b7a9c"/>
+        <stop offset=".90" stop-color="#4a5480"/>
+        <stop offset="1" stop-color="#56608c"/>
+      </linearGradient>
+      <linearGradient id="fadeTop" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+        <stop offset="0" stop-color="#fff"/>
+        <stop offset=".36" stop-color="#fff"/>
+        <stop offset=".50" stop-color="#fff" stop-opacity=".72"/>
+        <stop offset=".62" stop-color="#fff" stop-opacity=".32"/>
+        <stop offset=".74" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <mask id="mTop"><rect x="-30" y="-30" width="160" height="160" fill="url(#fadeTop)"/></mask>
+      <linearGradient id="fadeLow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+        <stop offset=".30" stop-color="#fff" stop-opacity="0"/>
+        <stop offset=".46" stop-color="#fff" stop-opacity=".45"/>
+        <stop offset=".60" stop-color="#fff" stop-opacity=".8"/>
+        <stop offset=".72" stop-color="#fff"/>
+        <stop offset=".84" stop-color="#fff" stop-opacity=".45"/>
+        <stop offset=".94" stop-color="#fff" stop-opacity=".10"/>
+        <stop offset="1" stop-color="#fff" stop-opacity=".08"/>
+      </linearGradient>
+      <mask id="mLow"><rect x="-30" y="-30" width="160" height="160" fill="url(#fadeLow)"/></mask>
+    <radialGradient id="topShade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="18"><stop offset="0" stop-color="#4a566c" stop-opacity=".5"/><stop offset=".55" stop-color="#4a566c" stop-opacity=".22"/><stop offset="1" stop-color="#4a566c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="strBeam" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2"><stop offset="0" stop-color="#d6e2ec" stop-opacity="0"/><stop offset="0.0250" stop-color="#d6e2ec" stop-opacity="0"/><stop offset="0.0300" stop-color="#d6e2ec" stop-opacity="0.162"/><stop offset="0.0350" stop-color="#d6e2ec" stop-opacity="0"/><stop offset="0.0580" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.0620" stop-color="#1e2436" stop-opacity="0.108"/><stop offset="0.0660" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.0820" stop-color="#d2e4ee" stop-opacity="0"/><stop offset="0.0880" stop-color="#d2e4ee" stop-opacity="0.176"/><stop offset="0.0940" stop-color="#d2e4ee" stop-opacity="0"/><stop offset="0.1140" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.1180" stop-color="#1e2436" stop-opacity="0.108"/><stop offset="0.1220" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.1330" stop-color="#d2e4ee" stop-opacity="0"/><stop offset="0.1400" stop-color="#d2e4ee" stop-opacity="0.189"/><stop offset="0.1470" stop-color="#d2e4ee" stop-opacity="0"/><stop offset="0.1660" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.1700" stop-color="#1e2436" stop-opacity="0.121"/><stop offset="0.1740" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.1910" stop-color="#cfe2ee" stop-opacity="0"/><stop offset="0.1960" stop-color="#cfe2ee" stop-opacity="0.176"/><stop offset="0.2010" stop-color="#cfe2ee" stop-opacity="0"/><stop offset="0.2200" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.2260" stop-color="#1e2436" stop-opacity="0.121"/><stop offset="0.2320" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.2460" stop-color="#cfe2ee" stop-opacity="0"/><stop offset="0.2500" stop-color="#cfe2ee" stop-opacity="0.189"/><stop offset="0.2540" stop-color="#cfe2ee" stop-opacity="0"/><stop offset="0.2670" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.2720" stop-color="#1e2436" stop-opacity="0.121"/><stop offset="0.2770" stop-color="#1e2436" stop-opacity="0"/><stop offset="0.2920" stop-color="#c8e0ec" stop-opacity="0"/><stop offset="0.2960" stop-color="#c8e0ec" stop-opacity="0.203"/><stop offset="0.3000" stop-color="#c8e0ec" stop-opacity="0"/><stop offset="0.3150" stop-color="#bfe0ee" stop-opacity="0"/><stop offset="0.3180" stop-color="#bfe0ee" stop-opacity="0.27"/><stop offset="0.3210" stop-color="#bfe0ee" stop-opacity="0"/><stop offset="0.3320" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.3360" stop-color="#1c2234" stop-opacity="0.149"/><stop offset="0.3400" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.3520" stop-color="#b6d8ea" stop-opacity="0"/><stop offset="0.3560" stop-color="#b6d8ea" stop-opacity="0.203"/><stop offset="0.3600" stop-color="#b6d8ea" stop-opacity="0"/><stop offset="0.3750" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.3800" stop-color="#1c2234" stop-opacity="0.135"/><stop offset="0.3850" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.4000" stop-color="#a8c8e4" stop-opacity="0"/><stop offset="0.4040" stop-color="#a8c8e4" stop-opacity="0.162"/><stop offset="0.4080" stop-color="#a8c8e4" stop-opacity="0"/><stop offset="0.4270" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.4320" stop-color="#1c2234" stop-opacity="0.108"/><stop offset="0.4370" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.4580" stop-color="#a8c8e4" stop-opacity="0"/><stop offset="0.4620" stop-color="#a8c8e4" stop-opacity="0.135"/><stop offset="0.4660" stop-color="#a8c8e4" stop-opacity="0"/><stop offset="0.4910" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.4960" stop-color="#1c2234" stop-opacity="0.095"/><stop offset="0.5010" stop-color="#1c2234" stop-opacity="0"/><stop offset="0.6150" stop-color="#8a9ccc" stop-opacity="0"/><stop offset="0.6200" stop-color="#8a9ccc" stop-opacity="0.08"/><stop offset="0.6250" stop-color="#8a9ccc" stop-opacity="0"/><stop offset="0.6560" stop-color="#1c2238" stop-opacity="0"/><stop offset="0.6600" stop-color="#1c2238" stop-opacity="0.07"/><stop offset="0.6640" stop-color="#1c2238" stop-opacity="0"/><stop offset="0.6940" stop-color="#8a9ccc" stop-opacity="0"/><stop offset="0.7000" stop-color="#8a9ccc" stop-opacity="0.07"/><stop offset="0.7060" stop-color="#8a9ccc" stop-opacity="0"/><stop offset="0.7410" stop-color="#1c2238" stop-opacity="0"/><stop offset="0.7450" stop-color="#1c2238" stop-opacity="0.06"/><stop offset="0.7490" stop-color="#1c2238" stop-opacity="0"/><stop offset="0.7850" stop-color="#8a9ccc" stop-opacity="0"/><stop offset="0.7900" stop-color="#8a9ccc" stop-opacity="0.06"/><stop offset="0.7950" stop-color="#8a9ccc" stop-opacity="0"/><stop offset="0.8350" stop-color="#1c2238" stop-opacity="0"/><stop offset="0.8400" stop-color="#1c2238" stop-opacity="0.05"/><stop offset="0.8450" stop-color="#1c2238" stop-opacity="0"/><stop offset="1" stop-color="#1c2238" stop-opacity="0"/></linearGradient>
+    <filter id="strBeamBlur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.6"/></filter>
+    <linearGradient id="strLow" gradientUnits="userSpaceOnUse" x1="17.2" y1="69.8" x2="82.8" y2="30.2"><stop offset="0" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.0350" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.0400" stop-color="#e0e8ee" stop-opacity="0.189"/><stop offset="0.0450" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.0810" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.0850" stop-color="#2a3044" stop-opacity="0.135"/><stop offset="0.0890" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.1240" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.1300" stop-color="#e0e8ee" stop-opacity="0.189"/><stop offset="0.1360" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.1760" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.1800" stop-color="#2a3044" stop-opacity="0.135"/><stop offset="0.1840" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.2200" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.2250" stop-color="#e0e8ee" stop-opacity="0.189"/><stop offset="0.2300" stop-color="#e0e8ee" stop-opacity="0"/><stop offset="0.2690" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.2750" stop-color="#2a3044" stop-opacity="0.135"/><stop offset="0.2810" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.3160" stop-color="#dce8f0" stop-opacity="0"/><stop offset="0.3200" stop-color="#dce8f0" stop-opacity="0.189"/><stop offset="0.3240" stop-color="#dce8f0" stop-opacity="0"/><stop offset="0.3650" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.3700" stop-color="#2a3044" stop-opacity="0.135"/><stop offset="0.3750" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.4140" stop-color="#dce8f0" stop-opacity="0"/><stop offset="0.4200" stop-color="#dce8f0" stop-opacity="0.162"/><stop offset="0.4260" stop-color="#dce8f0" stop-opacity="0"/><stop offset="0.4760" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.4800" stop-color="#2a3044" stop-opacity="0.135"/><stop offset="0.4840" stop-color="#2a3044" stop-opacity="0"/><stop offset="0.5350" stop-color="#c8d4ec" stop-opacity="0"/><stop offset="0.5400" stop-color="#c8d4ec" stop-opacity="0.162"/><stop offset="0.5450" stop-color="#c8d4ec" stop-opacity="0"/><stop offset="0.6040" stop-color="#242a44" stop-opacity="0"/><stop offset="0.6100" stop-color="#242a44" stop-opacity="0.135"/><stop offset="0.6160" stop-color="#242a44" stop-opacity="0"/><stop offset="0.6850" stop-color="#c8d4ec" stop-opacity="0"/><stop offset="0.6900" stop-color="#c8d4ec" stop-opacity="0.135"/><stop offset="0.6950" stop-color="#c8d4ec" stop-opacity="0"/><stop offset="0.7650" stop-color="#242a44" stop-opacity="0"/><stop offset="0.7700" stop-color="#242a44" stop-opacity="0.108"/><stop offset="0.7750" stop-color="#242a44" stop-opacity="0"/><stop offset="1" stop-color="#242a44" stop-opacity="0"/></linearGradient>
+    <filter id="strLowBlur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.8"/></filter>
+    </defs>
+    <rect x="-30" y="-30" width="160" height="160" fill="url(#base)"/>
+    <g filter="url(#soft)">
+      <rect x="-30" y="-30" width="160" height="160" fill="url(#bandsLow)" mask="url(#mLow)"/>
+      <rect x="-30" y="-30" width="160" height="160" fill="url(#bandsTop)" mask="url(#mTop)"/>
+    </g>
+    <g filter="url(#core)">
+      <rect x="-30" y="-30" width="160" height="160" fill="url(#bandsCore)" mask="url(#mTop)"/>
+    </g>
+    <g filter="url(#streakBlur)">
+      <rect x="-30" y="-30" width="160" height="160" fill="url(#streak)" mask="url(#mStreak)"/>
+    </g>
+<g filter="url(#strBeamBlur)"><rect x="-30" y="-30" width="160" height="160" fill="url(#strBeam)" mask="url(#mTop)"/></g>
+    <g filter="url(#strLowBlur)"><rect x="-30" y="-30" width="160" height="160" fill="url(#strLow)" mask="url(#mLow)"/></g>
+    <rect x="-30" y="-30" width="160" height="160" fill="url(#topShade)"/>
+  </svg>
+  <canvas class="grain"></canvas>
+</div>
+<script>
+(() => {
+  const NOISE_AMP = 70;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 128;
+  const t = tile.getContext("2d");
+  const img = t.createImageData(128, 128);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 128 + (Math.random() - 0.5) * 2 * NOISE_AMP | 0;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  t.putImageData(img, 0, 0);
+  const panel = document.getElementById("panel");
+  const canvas = panel.querySelector("canvas.grain");
+  const dpr = window.devicePixelRatio || 1;
+  const r = panel.getBoundingClientRect();
+  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = ctx.createPattern(tile, "repeat");
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+})();
+</script>
+</body>
+</html>
