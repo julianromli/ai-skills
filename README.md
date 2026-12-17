@@ -40,6 +40,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `landing-page-copywriter` | Conversion-focused landing page copy |
 | `make-interfaces-feel-better` | UI polish, motion, and interaction refinement |
 | `morphing-avatar-menu` | Morphing avatar-to-menu with dual layoutId springs in React + Motion |
+| `nice-scrollbar` | Polished overlay scrollbar based on @kubai087 (枯白 Kubai)'s "999 Design Tips 032": thin overlay bar, thumb thickens on hover/drag, length cap in menus, sticky horizontal bar, optional search marks and position bubble |
 | `pdf` | PDF reading, generation, and review workflows |
 | `plus-lighter-text` | Text over colored backgrounds with mix-blend-mode: plus-lighter instead of opacity, so it reads like light instead of looking muddy |
 | `prd` | Product requirements and planning docs |
