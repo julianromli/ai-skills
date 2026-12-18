@@ -39,6 +39,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `hermes-wag-summarizer` | Automated WhatsApp group summary cronjobs via Hermes |
 | `landing-page-copywriter` | Conversion-focused landing page copy |
 | `make-interfaces-feel-better` | UI polish, motion, and interaction refinement |
+| `mobbin` | Mobbin UI references through the MCP and the REST API: search screens, flows and sections, and save hi-res images to disk (the MCP `image_url` is full size, the inline preview is not); `scripts/mobbin.py` needs a Team or Enterprise API key for bulk downloads |
 | `morphing-avatar-menu` | Morphing avatar-to-menu with dual layoutId springs in React + Motion |
 | `nice-scrollbar` | Polished overlay scrollbar based on @kubai087 (枯白 Kubai)'s "999 Design Tips 032": thin overlay bar, thumb thickens on hover/drag, length cap in menus, sticky horizontal bar, optional search marks and position bubble |
 | `pdf` | PDF reading, generation, and review workflows |
