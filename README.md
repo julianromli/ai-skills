@@ -61,6 +61,7 @@ This repository contains reusable skill packages in the `skills/` directory. Eac
 | `systematic-debugging` | Structured debugging workflows |
 | `ui-ux-pro-max` | Broad UI/UX system guidance |
 | `web-design-guidelines` | UI review and accessibility checks |
+| `youtube-thumbnail-formats` | 24 proven YouTube thumbnail formats (by HitachiVisuals) with reference screenshots, data rules, niche cheat sheet, and 3-variant A/B testing workflow |
 | `yt-tutor-video-edit` | YouTube tutorial edits from Shotbase, Cap or CleanShot X: cuts, prompt zooms, SRT, chapters, -14 LUFS, merge, HEVC (needs cap-course-edit, not included) |
 
 ## How to Use
