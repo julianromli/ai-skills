@@ -1,6 +1,6 @@
 ---
 name: youtube-thumbnail-formats
-description: Use this when designing, briefing, critiquing, or A/B-testing YouTube thumbnails: pick from 24 proven thumbnail formats (by HitachiVisuals) with reference screenshots, data rules, niche cheat sheet, and a 3-variant A/B workflow.
+description: "Use this when designing, briefing, critiquing, or A/B-testing YouTube thumbnails: pick from 24 proven thumbnail formats (by HitachiVisuals) with reference screenshots, data rules, niche cheat sheet, and a 3-variant A/B workflow."
 ---
 
 # YouTube Thumbnail Formats (24 Proven Layouts)
